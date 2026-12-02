@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Screeners</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#14181f; --muted:#667085; --line:#e4e7ec;
+    --accent:#2457d6; --accent-soft:#e8eefc; --up:#0f8a4b; --down:#c8322b;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){ --bg:#0f1216; --card:#171b21; --ink:#e7eaee; --muted:#98a2b3; --line:#2a3039;
+      --accent:#6d93ff; --accent-soft:#1d2741; --up:#3fcf86; --down:#ff6b63; }
+  }
+  :root[data-theme=dark]{ --bg:#0f1216; --card:#171b21; --ink:#e7eaee; --muted:#98a2b3; --line:#2a3039;
+      --accent:#6d93ff; --accent-soft:#1d2741; --up:#3fcf86; --down:#ff6b63; }
+  *{box-sizing:border-box;min-width:0}
+  .tablewrap{overflow-x:auto}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:28px 32px 8px;max-width:1180px;margin:0 auto}
+  h1{margin:0;font-size:24px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13px;margin-top:6px}
+  main{max-width:1180px;margin:0 auto;padding:12px 32px 48px;display:grid;grid-template-columns:300px 1fr;gap:24px}
+  @media (max-width:860px){ main{grid-template-columns:1fr;padding:12px 16px 40px} header{padding:20px 16px 4px} }
+  .group{margin-bottom:18px}
+  .group h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px;font-weight:600}
+  .newdot{font-size:11px;font-weight:600;color:#fff;background:var(--up);border-radius:999px;padding:1px 7px;white-space:nowrap}
+  .subhead{font-size:12.5px;font-weight:600;margin:12px 0 6px}
+  .group p{font-size:12px;color:var(--muted);margin:-4px 0 8px;line-height:1.4}
+  button.scan{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;
+    background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 12px;margin-bottom:6px;
+    font:inherit;font-size:14px;cursor:pointer;transition:border-color .12s, background .12s}
+  button.scan:hover{border-color:var(--accent)}
+  button.scan.active{background:var(--accent-soft);border-color:var(--accent);font-weight:600}
+  .count{font-variant-numeric:tabular-nums;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted)}
+  button.scan.active .count{color:var(--accent);border-color:var(--accent)}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;min-height:320px}
+  .panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+  .panel h3{margin:0;font-size:18px}
+  .rule{font-size:12.5px;color:var(--muted);margin:6px 0 0;line-height:1.5;max-width:640px}
+  .tf{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px}
+  .tf button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;padding:5px 10px;border-radius:6px;cursor:pointer}
+  .tf button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  table{width:100%;border-collapse:collapse;margin-top:16px;font-size:14px}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+  td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:var(--accent-soft)}
+  .sym{font-weight:600;color:var(--accent);text-decoration:none}
+  .name{color:var(--muted);font-size:12.5px}
+  .up{color:var(--up)} .down{color:var(--down)}
+  .tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin:1px 3px 1px 0;color:var(--muted);white-space:nowrap}
+  .tag.bull{color:var(--up);border-color:currentColor}
+  .tag.bear{color:var(--down);border-color:currentColor}
+  .empty{padding:48px 0;text-align:center;color:var(--muted)}
+  .hint{font-size:12px;color:var(--muted);margin-top:14px}
+  footer{max-width:1180px;margin:0 auto;padding:0 32px 32px;color:var(--muted);font-size:12px;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <h1>My Screeners</h1>
+  <div class="sub" id="asof"></div>
+</header>
+<main>
+  <nav id="nav"></nav>
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h3 id="title">Pick a screener</h3>
+        <p class="rule" id="rule">Choose a button on the left to see which stocks pass it.</p>
+      </div>
+      <div class="tf" id="tf" title="Timeframe the TradingView chart opens on">
+        <button data-tf="D">Daily</button>
+        <button data-tf="W" class="on">Weekly</button>
+        <button data-tf="M">Monthly</button>
+      </div>
+    </div>
+    <div id="results"></div>
+  </section>
+</main>
+<footer>
+  Results come from Chartink scans, which GitHub refreshes on a schedule (every 30 minutes during market hours and once after the close). Chartink's free data can lag the live market. Click a stock to open its NSE chart on TradingView in a new tab.
+  This is a technical screen, not investment advice.
+</footer>
+
+<script>
+
+const GROUPS = [
+  { name: "Bollinger Band Blast", note: "Close crosses outside the 20,2 Bollinger Band by less than 2%.", scans: ["bb_n500"] },
+  { name: "Weekly EMA Squeeze", note: "Weekly EMAs 20 / 50 / 100 / 150 / 200 bunched within 3% of price.", scans: ["ma_n500","ma_mid","ma_small"] },
+  { name: "Monthly MACD Crossover", note: "Monthly MACD line crosses above signal · Mcap ≥ ₹1,000 Cr · Volume > 1 lakh.", scans: ["macd_n500","macd_mid","macd_small"] },
+  { name: "Supertrend Flip (7,3)", note: "Close crosses above Supertrend (7,3) · Mcap > ₹1,000 Cr · Volume > 1 lakh.",
+    subs: [
+      { label: "Monthly", scans: ["st_n500","st_mid","st_small"] },
+      { label: "Weekly · this week (in progress)", scans: ["wst_n500","wst_mid","wst_small"] },
+      { label: "Weekly · last completed week", scans: ["wstl_n500","wstl_mid","wstl_small"] },
+    ] },
+];
+
+const SCANS = {
+  bb_n500:   { label: "Nifty 500", title: "Bollinger Band Blast · Nifty 500",
+    rule: "Passes either side. Upper: daily close crosses above the upper BB(20,2), stays within 2% of it, and the upper band is above the highest close of the prior 30 days. Lower: daily close crosses below the lower BB(20,2), within 2% of it, and the lower band is below the prior 30-day highest close." },
+  ma_n500:   { label: "Nifty 500", title: "Weekly EMA Squeeze · Nifty 500",
+    rule: "On the weekly chart, the gaps between EMA 20–50, 50–100, 100–150 and 150–200 are each less than 3% of the latest close." },
+  ma_mid:    { label: "Midcap 100", title: "Weekly EMA Squeeze · Nifty Midcap 100", rule: "Same rule as Nifty 500, run on Nifty Midcap 100." },
+  ma_small:  { label: "Smallcap 100", title: "Weekly EMA Squeeze · Nifty Smallcap 100", rule: "Same rule as Nifty 500, run on Nifty Smallcap 100." },
+  macd_n500: { label: "Nifty 500", title: "Monthly MACD Crossover · Nifty 500",
+    rule: "Monthly MACD line (26,12,9) crossed above its signal line this month. Market cap ≥ ₹1,000 Cr and daily volume > 1,00,000." },
+  macd_mid:  { label: "Midcap 100", title: "Monthly MACD Crossover · Nifty Midcap 100", rule: "Same rule as Nifty 500, run on Nifty Midcap 100." },
+  macd_small:{ label: "Smallcap 100", title: "Monthly MACD Crossover · Nifty Smallcap 100", rule: "Same rule as Nifty 500, run on Nifty Smallcap 100." },
+  st_n500:   { label: "Nifty 500", title: "Monthly Supertrend Flip · Nifty 500",
+    rule: "Monthly close crossed above the monthly Supertrend (7,3) this month. Market cap > ₹1,000 Cr and daily volume > 1,00,000." },
+  st_mid:    { label: "Midcap 100", title: "Monthly Supertrend Flip · Nifty Midcap 100", rule: "Same rule as Nifty 500, run on Nifty Midcap 100." },
+  st_small:  { label: "Smallcap 100", title: "Monthly Supertrend Flip · Nifty Smallcap 100", rule: "Same rule as Nifty 500, run on Nifty Smallcap 100." },
+  wst_n500:  { label: "Nifty 500", title: "Weekly Supertrend Flip (this week) · Nifty 500",
+    rule: "Weekly close crosses above the weekly Supertrend (7,3) on the current, still-forming weekly candle. Market cap > ₹1,000 Cr and daily volume > 1,00,000. Results can change until Friday's close." },
+  wst_mid:   { label: "Midcap 100", title: "Weekly Supertrend Flip (this week) · Nifty Midcap 100", rule: "Same rule as Nifty 500, run on Nifty Midcap 100." },
+  wst_small: { label: "Smallcap 100", title: "Weekly Supertrend Flip (this week) · Nifty Smallcap 100", rule: "Same rule as Nifty 500, run on Nifty Smallcap 100." },
+  wstl_n500: { label: "Nifty 500", title: "Weekly Supertrend Flip (last week) · Nifty 500",
+    rule: "The last completed weekly candle closed above the weekly Supertrend (7,3) after closing at or below it the week before. Market cap > ₹1,000 Cr and daily volume > 1,00,000. Close and day % below are the latest prices." },
+  wstl_mid:  { label: "Midcap 100", title: "Weekly Supertrend Flip (last week) · Nifty Midcap 100", rule: "Same rule as Nifty 500, run on Nifty Midcap 100." },
+  wstl_small:{ label: "Smallcap 100", title: "Weekly Supertrend Flip (last week) · Nifty Smallcap 100", rule: "Same rule as Nifty 500, run on Nifty Smallcap 100." },
+};
+
+let RESULTS = {}, BB_UPPER = new Set(), NEW = {}, HITS = {};
+const REFRESH_MIN = 5;   // page re-checks for fresh results every 5 minutes
+const SHORT = { bb:"BB Blast", ma:"EMA Squeeze", macd:"M-MACD", st:"M-Supertrend", wst:"W-Supertrend", wstl:"W-Supertrend (last wk)" };
+
+function indexHits() {
+  HITS = {};
+  for (const [k, rows] of Object.entries(RESULTS)) {
+    const strat = k.split("_")[0];
+    for (const r of rows) { (HITS[r[0]] ||= new Set()).add(strat); }
+  }
+}
+
+let current = null, tf = "W";
+
+const nf = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+const vf = new Intl.NumberFormat("en-IN");
+
+function chartUrl(sym) {
+  return "https://in.tradingview.com/chart/?symbol=" + encodeURIComponent("NSE:" + sym) + "&interval=" + tf;
+}
+
+function buildNav() {
+  const nav = document.getElementById("nav");
+  nav.innerHTML = "";
+  for (const g of GROUPS) {
+    const div = document.createElement("div");
+    div.className = "group";
+    div.innerHTML = `<h2>${g.name}</h2><p>${g.note}</p>`;
+    const subs = g.subs || [{ label: null, scans: g.scans }];
+    for (const sub of subs) {
+      if (sub.label) { const h = document.createElement("div"); h.className = "subhead"; h.textContent = sub.label; div.appendChild(h); }
+      for (const k of sub.scans) {
+        const b = document.createElement("button");
+        b.className = "scan"; b.dataset.k = k;
+        const rows = RESULTS[k] || [], nNew = (NEW[k] || []).length;
+        b.innerHTML = `<span>${SCANS[k].label}</span><span>${nNew ? `<span class="newdot">${nNew} new</span> ` : ""}<span class="count">${rows.length}</span></span>`;
+        b.onclick = () => show(k);
+        div.appendChild(b);
+      }
+    }
+    nav.appendChild(div);
+  }
+}
+
+function show(k) {
+  current = k;
+  if (location.hash.slice(1) !== k) history.replaceState(null, "", "#" + k);
+  document.querySelectorAll("button.scan").forEach(b => b.classList.toggle("active", b.dataset.k === k));
+  document.getElementById("title").textContent = SCANS[k].title;
+  document.getElementById("rule").textContent = SCANS[k].rule;
+  const rows = RESULTS[k] || [];
+  const newSet = new Set(NEW[k] || []);
+  const box = document.getElementById("results");
+  if (!rows.length) { box.innerHTML = `<div class="empty">No stocks pass this screener right now.${k.startsWith("wst_") ? "<br>This week\u2019s candle is still forming, so check again after Friday\u2019s close, or see \u201cLast completed week\u201d." : ""}</div>`; return; }
+  const strat = k.split("_")[0];
+  let html = `<div class="tablewrap"><table><thead><tr><th>Stock</th><th class="num">Close (₹)</th><th class="num">Day %</th><th class="num">Volume</th><th>Also passes</th></tr></thead><tbody>`;
+  for (const [sym, name, close, chg, vol] of rows) {
+    const others = [...HITS[sym]].filter(s => s !== strat).map(s => `<span class="tag">${SHORT[s]}</span>`).join("");
+    const side = k === "bb_n500" ? (BB_UPPER.has(sym) ? `<span class="tag bull">Upper band ↑</span>` : `<span class="tag bear">Lower band ↓</span>`) : "";
+    html += `<tr data-sym="${esc(sym)}">
+      <td><a class="sym" href="${chartUrl(sym)}" target="_blank" rel="noopener">${esc(sym)}</a>${newSet.has(sym) ? ` <span class="newdot">new</span>` : ""}<div class="name">${esc(name)}</div></td>
+      <td class="num">${nf.format(close)}</td>
+      <td class="num ${chg >= 0 ? "up" : "down"}">${chg > 0 ? "+" : ""}${chg.toFixed(2)}%</td>
+      <td class="num">${vf.format(vol)}</td>
+      <td>${side}${others || (side ? "" : `<span class="name">—</span>`)}</td></tr>`;
+  }
+  html += `</tbody></table></div><div class="hint">Click any row to open its chart on TradingView (${tf === "D" ? "daily" : tf === "W" ? "weekly" : "monthly"} candles).</div>`;
+  box.innerHTML = html;
+  box.querySelectorAll("tbody tr").forEach(tr => tr.addEventListener("click", e => {
+    if (e.target.closest("a")) return;
+    tr.querySelector("a.sym").click();
+  }));
+}
+
+document.getElementById("tf").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  tf = b.dataset.tf;
+  document.querySelectorAll("#tf button").forEach(x => x.classList.toggle("on", x === b));
+  if (current) show(current);
+});
+
+function esc(t) { return String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+let lastAsOf = null;
+async function load() {
+  try {
+    const r = await fetch("data/latest.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    RESULTS = d.results || {}; BB_UPPER = new Set(d.bb_upper || []); NEW = d.new || {};
+    indexHits();
+    const changed = d.as_of !== lastAsOf; lastAsOf = d.as_of;
+    document.getElementById("asof").textContent =
+      `Results updated ${d.as_of_text} · page checks for new results every ${REFRESH_MIN} min · "new" = not in the screener at the last daily notification`;
+    if (changed) { buildNav(); const want = location.hash.slice(1); show(SCANS[want] ? want : (current || "bb_n500")); }
+  } catch (e) {
+    document.getElementById("asof").textContent = "Couldn't load results yet (" + e.message + "). Retrying in " + REFRESH_MIN + " min.";
+  }
+}
+load();
+setInterval(load, REFRESH_MIN * 60 * 1000);
+addEventListener("hashchange", () => { const k = location.hash.slice(1); if (SCANS[k] && k !== current) show(k); });
+</script>
+</body>
+</html>
