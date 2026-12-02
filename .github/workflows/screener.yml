@@ -1,0 +1,61 @@
+name: Run screeners
+
+on:
+  schedule:
+    # GitHub uses UTC. IST = UTC + 5:30.
+    - cron: "*/30 4-9 * * 1-5"   # every 30 min, ~9:30 AM to 3:30 PM IST, Mon–Fri: refresh the page
+    - cron: "45 10 * * 1-5"      # 4:15 PM IST, Mon–Fri: refresh + send the daily notification
+  workflow_dispatch:             # "Run workflow" button for a manual run
+    inputs:
+      notify:
+        description: "Send a Telegram/WhatsApp notification too"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screener
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - name: Run screeners
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          PAGE_URL: ${{ vars.PAGE_URL }}
+          NOTIFY_WHEN_EMPTY: ${{ vars.NOTIFY_WHEN_EMPTY }}
+        run: |
+          if [ "${{ github.event.schedule }}" = "45 10 * * 1-5" ] || [ "${{ inputs.notify }}" = "true" ]; then
+            python screener.py --notify
+          else
+            python screener.py
+          fi
+
+      - name: Save results
+        run: |
+          git config user.name  "screener-bot"
+          git config user.email "screener-bot@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+          else
+            git commit -m "Screener results $(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M IST')"
+            git pull --rebase
+            git push
+          fi
