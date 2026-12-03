@@ -2,16 +2,21 @@ name: Run screeners
 
 on:
   schedule:
-    # GitHub uses UTC. IST = UTC + 5:30.
+    # GitHub's own timer (unreliable; cron-job.org is the main trigger). IST = UTC + 5:30.
     # Odd minutes on purpose: GitHub delays or drops many runs scheduled at :00 / :30.
     - cron: "7,37 4-9 * * 1-5"   # twice an hour, 9:37 AM to 3:07 PM IST, Mon–Fri: refresh the page + intraday alerts
     - cron: "7 10 * * 1-5"       # 3:37 PM IST: last intraday check after the close
     - cron: "43 10 * * 1-5"      # 4:13 PM IST: refresh + daily notification
     - cron: "23 12 * * 1-5"      # 5:53 PM IST: backup, notifies only if the 4:13 PM run didn't
-  workflow_dispatch:             # "Run workflow" button for a manual run
+  workflow_dispatch:             # "Run workflow" button, and the trigger cron-job.org uses
     inputs:
+      mode:
+        description: "refresh = page only; auto = intraday alerts before 4 PM IST, daily summary after"
+        type: choice
+        options: [refresh, auto]
+        default: refresh
       notify:
-        description: "Send a Telegram/WhatsApp notification too"
+        description: "Send the daily summary now (even if already sent today)"
         type: boolean
         default: false
 
@@ -44,14 +49,27 @@ jobs:
           PAGE_URL: ${{ vars.PAGE_URL }}
           NOTIFY_WHEN_EMPTY: ${{ vars.NOTIFY_WHEN_EMPTY }}
           FORCE_NOTIFY: ${{ inputs.notify && '1' || '' }}
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          MODE: ${{ inputs.mode }}
+          NOTIFY_INPUT: ${{ inputs.notify }}
         run: |
-          if [ "${{ github.event.schedule }}" = "43 10 * * 1-5" ] || [ "${{ github.event.schedule }}" = "23 12 * * 1-5" ] || [ "${{ inputs.notify }}" = "true" ]; then
-            python screener.py --notify
-          elif [ "${{ github.event_name }}" = "schedule" ]; then
-            python screener.py --intraday
+          NOW=$(TZ=Asia/Kolkata date +%H%M)
+          if [ "$SCHEDULE" = "43 10 * * 1-5" ] || [ "$SCHEDULE" = "23 12 * * 1-5" ] || [ "$NOTIFY_INPUT" = "true" ]; then
+            RUN=notify
+          elif [ "$EVENT" = "schedule" ]; then
+            RUN=intraday
+          elif [ "$MODE" = "auto" ]; then
+            if [ "$NOW" -ge 1600 ]; then RUN=notify; else RUN=intraday; fi
           else
-            python screener.py
+            RUN=refresh
           fi
+          echo "Run type: $RUN (IST $NOW, event $EVENT)"
+          case "$RUN" in
+            notify)   python screener.py --notify ;;
+            intraday) python screener.py --intraday ;;
+            *)        python screener.py ;;
+          esac
 
       - name: Save results
         run: |
