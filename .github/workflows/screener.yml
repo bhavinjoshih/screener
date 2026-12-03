@@ -4,7 +4,8 @@ on:
   schedule:
     # GitHub uses UTC. IST = UTC + 5:30.
     # Odd minutes on purpose: GitHub delays or drops many runs scheduled at :00 / :30.
-    - cron: "7,37 4-9 * * 1-5"   # twice an hour, ~9:37 AM to 3:37 PM IST, Mon–Fri: refresh the page
+    - cron: "7,37 4-9 * * 1-5"   # twice an hour, 9:37 AM to 3:07 PM IST, Mon–Fri: refresh the page + intraday alerts
+    - cron: "7 10 * * 1-5"       # 3:37 PM IST: last intraday check after the close
     - cron: "43 10 * * 1-5"      # 4:13 PM IST: refresh + daily notification
     - cron: "23 12 * * 1-5"      # 5:53 PM IST: backup, notifies only if the 4:13 PM run didn't
   workflow_dispatch:             # "Run workflow" button for a manual run
@@ -46,6 +47,8 @@ jobs:
         run: |
           if [ "${{ github.event.schedule }}" = "43 10 * * 1-5" ] || [ "${{ github.event.schedule }}" = "23 12 * * 1-5" ] || [ "${{ inputs.notify }}" = "true" ]; then
             python screener.py --notify
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
+            python screener.py --intraday
           else
             python screener.py
           fi
