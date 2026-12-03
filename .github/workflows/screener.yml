@@ -3,8 +3,10 @@ name: Run screeners
 on:
   schedule:
     # GitHub uses UTC. IST = UTC + 5:30.
-    - cron: "*/30 4-9 * * 1-5"   # every 30 min, ~9:30 AM to 3:30 PM IST, Mon–Fri: refresh the page
-    - cron: "45 10 * * 1-5"      # 4:15 PM IST, Mon–Fri: refresh + send the daily notification
+    # Odd minutes on purpose: GitHub delays or drops many runs scheduled at :00 / :30.
+    - cron: "7,37 4-9 * * 1-5"   # twice an hour, ~9:37 AM to 3:37 PM IST, Mon–Fri: refresh the page
+    - cron: "43 10 * * 1-5"      # 4:13 PM IST: refresh + daily notification
+    - cron: "23 12 * * 1-5"      # 5:53 PM IST: backup, notifies only if the 4:13 PM run didn't
   workflow_dispatch:             # "Run workflow" button for a manual run
     inputs:
       notify:
@@ -40,8 +42,9 @@ jobs:
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
           PAGE_URL: ${{ vars.PAGE_URL }}
           NOTIFY_WHEN_EMPTY: ${{ vars.NOTIFY_WHEN_EMPTY }}
+          FORCE_NOTIFY: ${{ inputs.notify && '1' || '' }}
         run: |
-          if [ "${{ github.event.schedule }}" = "45 10 * * 1-5" ] || [ "${{ inputs.notify }}" = "true" ]; then
+          if [ "${{ github.event.schedule }}" = "43 10 * * 1-5" ] || [ "${{ github.event.schedule }}" = "23 12 * * 1-5" ] || [ "${{ inputs.notify }}" = "true" ]; then
             python screener.py --notify
           else
             python screener.py
