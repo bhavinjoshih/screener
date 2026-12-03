@@ -6,6 +6,7 @@ to Telegram and/or WhatsApp.
 Usage:
     python screener.py            # refresh results only (used during market hours)
     python screener.py --notify   # refresh + send notification (used after market close)
+    python screener.py --intraday # refresh + alert stocks that entered since the last close (market hours)
 
 Settings come from environment variables (set them as GitHub Actions secrets):
     TELEGRAM_BOT_TOKEN   token from @BotFather
@@ -33,6 +34,7 @@ DATA = ROOT / "docs" / "data"
 LATEST = DATA / "latest.json"
 BASELINE = DATA / "baseline.json"      # what was already notified
 HISTORY = DATA / "history"
+ALERTED = DATA / "alerted_today.json"  # intraday alerts already sent today
 
 # ---------------------------------------------------------------- scans
 SEG = {"n500": "57960", "mid": "1090585", "small": "1090587"}   # Chartink segment ids
@@ -181,16 +183,16 @@ def esc(t):
     return str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def build_messages(new, as_of, page_url, first_run=False):
+def build_messages(new, as_of, page_url, first_run=False, title="Screener update"):
     """Telegram HTML messages (split under the 4096 char limit) + plain text for WhatsApp."""
-    head = f"<b>📈 Screener update · {as_of}</b>\n"
+    head = f"<b>📈 {title} · {as_of}</b>\n"
     if first_run:
         head += "First run: these are all stocks currently in your screeners.\n"
     total = sum(len(v) for v in new.values())
     if not total:
         head += "No new stocks entered your screeners today."
     else:
-        head += f"{total} new entr{'y' if total == 1 else 'ies'} since the last update."
+        head += f"{total} new entr{'y' if total == 1 else 'ies'} since yesterday's close."
     blocks, plain = [], [re.sub(r"<[^>]+>", "", head)]
     for key in ORDER:
         if key not in new:
@@ -261,7 +263,31 @@ def load(p, default):
         return default
 
 
-def main(notify=False, runner=None, now=None):
+def intraday_alert(new, now):
+    """Alert stocks that entered a screener since the last daily summary, once per stock per day."""
+    today = f"{now:%Y-%m-%d}"
+    alerted = load(ALERTED, {})
+    if alerted.get("date") != today:
+        alerted = {"date": today, "scans": {}}
+    fresh = {}
+    for key, rows in new.items():
+        done = set(alerted["scans"].get(key, []))
+        rows = [r for r in rows if r[0] not in done]
+        if rows:
+            fresh[key] = rows
+    if not fresh:
+        print("Intraday: nothing new to alert.")
+        return
+    msgs, plain = build_messages(fresh, now.strftime("%d %b, %I:%M %p"),
+                                 os.getenv("PAGE_URL", "").strip(), title="Intraday alert")
+    send_telegram(msgs)
+    send_whatsapp(plain)
+    for key, rows in fresh.items():
+        alerted["scans"].setdefault(key, []).extend(r[0] for r in rows)
+    ALERTED.write_text(json.dumps(alerted))
+
+
+def main(notify=False, runner=None, now=None, intraday=False):
     now = now or datetime.now(IST)
     if runner is None:
         print("Connecting to Chartink…")
@@ -284,6 +310,8 @@ def main(notify=False, runner=None, now=None):
     LATEST.write_text(json.dumps(latest, separators=(",", ":")))
     print(f"Saved {LATEST.relative_to(ROOT)}")
 
+    if intraday and not notify and not first_run:
+        intraday_alert(new, now)
     if notify and not os.getenv("FORCE_NOTIFY") and (HISTORY / f"{now:%Y-%m-%d}.json").exists():
         print("Already notified today; refreshed results only.")
         notify = False
@@ -291,7 +319,7 @@ def main(notify=False, runner=None, now=None):
         total = sum(len(v) for v in new.values())
         if total or first_run or os.getenv("NOTIFY_WHEN_EMPTY") == "1":
             msgs, plain = build_messages(new, now.strftime("%a %d %b %Y"),
-                                         os.getenv("PAGE_URL", "").strip(), first_run)
+                                         os.getenv("PAGE_URL", "").strip(), first_run, title="Daily summary")
             send_telegram(msgs)
             send_whatsapp(plain)
         else:
@@ -303,4 +331,4 @@ def main(notify=False, runner=None, now=None):
 
 
 if __name__ == "__main__":
-    main(notify="--notify" in sys.argv)
+    main(notify="--notify" in sys.argv, intraday="--intraday" in sys.argv)
