@@ -284,6 +284,9 @@ def main(notify=False, runner=None, now=None):
     LATEST.write_text(json.dumps(latest, separators=(",", ":")))
     print(f"Saved {LATEST.relative_to(ROOT)}")
 
+    if notify and not os.getenv("FORCE_NOTIFY") and (HISTORY / f"{now:%Y-%m-%d}.json").exists():
+        print("Already notified today; refreshed results only.")
+        notify = False
     if notify:
         total = sum(len(v) for v in new.values())
         if total or first_run or os.getenv("NOTIFY_WHEN_EMPTY") == "1":
